@@ -11,6 +11,8 @@ from ..fields import (
     DecimalField,
     VersionField,
     SwapStringField,
+    OffsetIntField,
+    SignedDecimalField,
 )
 from ..base_devices import BaseDeviceV2
 
@@ -24,6 +26,11 @@ class EL100mini(BaseDeviceV2):
                 UIntField(FieldName.AC_OUTPUT_POWER, 142),
                 UIntField(FieldName.DC_INPUT_POWER, 144),
                 UIntField(FieldName.AC_INPUT_POWER, 146),
+                # Battery power, W, magnitude only (charge or discharge).
+                # Discharging it tracks pack voltage x current (88 W against
+                # 92 W). Charging it reads nearer AC input minus AC output
+                # (281 W against 289 W) than voltage x current (241 W).
+                UIntField(FieldName.BATTERY_POWER, 148),
                 DecimalField(FieldName.AC_INPUT_VOLTAGE, 1314, 1),
                 DecimalField(FieldName.AC_INPUT_CURRENT, 1315, 1),
                 # 1511 mirrors the grid input on this family, the real AC
@@ -68,6 +75,20 @@ class EL100mini(BaseDeviceV2):
                     1,
                 ),
                 SelectField(FieldName.CTRL_DISPLAY_TIMEOUT, 2067, DisplayMode),
+                # Pack voltage, 0.01 V. 34.1 V full and idle, sagging to
+                # 33.3 V over 5 min at 2.8 A, rising to 35.3 V on charge.
+                DecimalField(FieldName.BATTERY_VOLTAGE, 6111, 2),
+                # Pack current, signed mA: negative while charging (-7.1 A at
+                # a 360 W AC input), positive while discharging (+2.8 A
+                # carrying a 75 W AC load).
+                SignedDecimalField(FieldName.BATTERY_CURRENT, 6112, 3),
+                # Pack temperature, degrees C plus 40 (raw - 40), as on the
+                # EP2000's pack item block. Follows the room over days, rose
+                # 34 to 38 C in 12 min of a 700 W charge and fell back after.
+                # Which sensor it is (cells or BMS board) is not known.
+                OffsetIntField(
+                    FieldName.BATTERY_TEMPERATURE, 6115, offset=-40, min=-40, max=120
+                ),
                 VersionField(FieldName.VER_BMS, 6175),
                 SwapStringField(FieldName.WIFI_NAME, 12002, 16),
             ],

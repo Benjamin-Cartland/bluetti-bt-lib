@@ -17,6 +17,7 @@ from .SharedRegisterControlField import *
 from .PulseSwitchField import *
 from .OneWaySwitchField import *
 from .UIntField import *
+from .OffsetIntField import *
 from .NumberField import *
 from .VersionField import *
 from .SignedDecimalField import SignedDecimalField

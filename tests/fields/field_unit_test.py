@@ -16,3 +16,9 @@ class TestFieldUnit(unittest.TestCase):
         # them next to the readings it already has.
         self.assertEqual(get_unit(FieldName.CHARGING_VOLTAGE), "V")
         self.assertEqual(get_unit(FieldName.CHARGING_POWER), "W")
+
+    def test_battery_readings(self):
+        self.assertEqual(get_unit(FieldName.BATTERY_TEMPERATURE), "°C")
+        self.assertEqual(get_unit(FieldName.BATTERY_VOLTAGE), "V")
+        self.assertEqual(get_unit(FieldName.BATTERY_CURRENT), "A")
+        self.assertEqual(get_unit(FieldName.BATTERY_POWER), "W")

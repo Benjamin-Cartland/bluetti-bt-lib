@@ -1,7 +1,13 @@
 import unittest
+from decimal import Decimal
 
 from bluetti_bt_lib.devices.el100mini import EL100mini
-from bluetti_bt_lib.fields import OneWaySwitchField
+from bluetti_bt_lib.fields import (
+    OffsetIntField,
+    OneWaySwitchField,
+    SignedDecimalField,
+    UIntField,
+)
 
 
 class TestEL100mini(unittest.TestCase):
@@ -48,7 +54,49 @@ class TestEL100mini(unittest.TestCase):
             (b.starting_address, b.quantity) for b in self.device.polling_registers
         ]
         self.assertIn((2005, 10), blocks)
-        self.assertEqual(7, len(blocks))
+        self.assertEqual(8, len(blocks))
+
+    def test_battery_power_rides_in_the_power_block(self):
+        # 148 follows the four power readings at 140-146, so it adds no round
+        # trip to the poll cycle.
+        power = self._field("battery_power")
+        self.assertIsInstance(power, UIntField)
+        self.assertEqual(power.address, 148)
+        self.assertEqual(power.parse((287).to_bytes(2, "big")), 287)
+
+        blocks = [
+            (b.starting_address, b.quantity) for b in self.device.polling_registers
+        ]
+        self.assertIn((140, 9), blocks)
+
+    def test_pack_readings_share_one_read_request(self):
+        # Voltage, current and temperature sit together at 6111-6115, so the
+        # three readings cost one extra request per poll cycle between them.
+        blocks = [
+            (b.starting_address, b.quantity) for b in self.device.polling_registers
+        ]
+        self.assertIn((6111, 5), blocks)
+
+    def test_battery_voltage_is_hundredths_of_a_volt(self):
+        voltage = self._field("battery_voltage")
+        self.assertEqual(voltage.address, 6111)
+        self.assertEqual(voltage.parse((3414).to_bytes(2, "big")), Decimal("34.14"))
+
+    def test_battery_current_is_signed_milliamps(self):
+        # Negative while charging, positive while discharging. 57946 is the
+        # word a charging unit sent: -7590 mA.
+        current = self._field("battery_current")
+        self.assertIsInstance(current, SignedDecimalField)
+        self.assertEqual(current.address, 6112)
+        self.assertEqual(current.parse((57946).to_bytes(2, "big")), Decimal("-7.59"))
+        self.assertEqual(current.parse((2750).to_bytes(2, "big")), Decimal("2.75"))
+
+    def test_battery_temperature_is_degrees_plus_forty(self):
+        temperature = self._field("battery_temperature")
+        self.assertIsInstance(temperature, OffsetIntField)
+        self.assertEqual(temperature.address, 6115)
+        self.assertEqual(temperature.parse((76).to_bytes(2, "big")), 36)
+        self.assertFalse(temperature.is_writeable())
 
     def test_it_has_no_standby_switch(self):
         # The pulse switch belongs to the models with standby. Offering one here
